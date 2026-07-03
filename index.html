@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TK Graphics — Orbis opportunity board</title>
+<style>
+  :root{
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    --sans:"Avenir Next","Segoe UI",Roboto,"Helvetica Neue",Helvetica,sans-serif;
+    --ink:#2a2622;
+    --ink-soft:#6f675c;
+    --wall:#e7e0d2;
+    --cv:#2f74c0; --cv-bg:#e7f0fb;
+    --admin:#1f9d6e; --admin-bg:#e3f4ec;
+    --csr:#6a4fc0; --csr-bg:#ece6fa;
+    --cross:#d76a2e; --cross-bg:#fbece0;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:var(--sans);
+    color:var(--ink);
+    background-color:var(--wall);
+    background-image:radial-gradient(rgba(120,105,80,.12) 1px,transparent 1px);
+    background-size:22px 22px;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  body.dragging{user-select:none;cursor:grabbing;}
+  header{
+    padding:26px 22px 10px;
+    max-width:1680px;margin:0 auto;
+  }
+  h1{
+    font-family:var(--serif);
+    font-weight:600;font-size:30px;line-height:1.1;
+    margin:0 0 4px;letter-spacing:.2px;
+  }
+  .sub{color:var(--ink-soft);font-size:14px;margin:0 0 16px;max-width:760px;line-height:1.55;}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;}
+  button{font-family:var(--sans);cursor:pointer;}
+  .btn{
+    border:1px solid rgba(60,52,40,.28);
+    background:#fbf8f1;color:var(--ink);
+    border-radius:9px;padding:8px 13px;font-size:13.5px;font-weight:500;
+    transition:transform .08s ease,background .15s ease,border-color .15s ease;
+  }
+  .btn:hover{background:#fff;border-color:rgba(60,52,40,.5);}
+  .btn:active{transform:scale(.97);}
+  .btn.primary{background:var(--ink);color:#f4efe4;border-color:var(--ink);}
+  .btn.primary:hover{background:#3b352d;}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--ink-soft);margin-bottom:4px;}
+  .legend span{display:flex;align-items:center;gap:6px;}
+  .swatch{width:11px;height:11px;border-radius:50%;display:inline-block;}
+  .hint{font-size:12px;color:var(--ink-soft);margin:10px 0 0;font-style:italic;}
+
+  .board{
+    display:flex;gap:16px;align-items:flex-start;
+    padding:8px 22px 60px;
+    max-width:1680px;margin:0 auto;
+    overflow-x:auto;
+  }
+  .column{
+    flex:1 1 210px;min-width:200px;
+    background:rgba(250,246,238,.72);
+    border:1px solid rgba(90,78,58,.18);
+    border-radius:14px;
+    padding:12px 12px 14px;
+    backdrop-filter:blur(1px);
+  }
+  .col-head{display:flex;align-items:center;gap:6px;margin:2px 4px 10px;}
+  .col-title{
+    font-family:var(--serif);font-weight:600;font-size:17px;
+    flex:1;outline:none;border-radius:5px;padding:2px 4px;
+  }
+  .col-title:focus{background:#fff;box-shadow:0 0 0 2px rgba(47,116,192,.3);}
+  .count{font-size:12px;color:var(--ink-soft);background:rgba(90,78,58,.12);border-radius:20px;padding:1px 8px;}
+  .col-x{border:none;background:transparent;color:var(--ink-soft);font-size:16px;line-height:1;padding:2px 5px;border-radius:6px;}
+  .col-x:hover{background:rgba(200,60,40,.14);color:#b23a26;}
+  .col-body{display:flex;flex-direction:column;gap:11px;min-height:30px;}
+
+  .note{
+    position:relative;
+    background:#fffef9;
+    border-radius:8px;
+    padding:14px 12px 12px;
+    box-shadow:0 1px 0 rgba(60,50,30,.06),0 6px 14px rgba(60,50,30,.10);
+    border:1px solid rgba(90,78,58,.10);
+    cursor:default;
+  }
+  .note::after{
+    content:"";position:absolute;top:-7px;left:50%;transform:translateX(-50%) rotate(-1.5deg);
+    width:46px;height:14px;background:rgba(214,196,150,.45);border:1px solid rgba(160,140,90,.25);
+    border-radius:2px;
+  }
+  .note[data-dept="cv"]{background:var(--cv-bg);}
+  .note[data-dept="admin"]{background:var(--admin-bg);}
+  .note[data-dept="csr"]{background:var(--csr-bg);}
+  .note[data-dept="cross"]{background:var(--cross-bg);}
+  .note-head{display:flex;align-items:center;gap:6px;margin-bottom:7px;}
+  .handle{
+    flex:1;display:flex;align-items:center;gap:7px;
+    cursor:grab;touch-action:none;border-radius:5px;padding:1px 2px;
+  }
+  .handle:active{cursor:grabbing;}
+  .dot{width:13px;height:13px;border-radius:50%;flex:0 0 auto;cursor:pointer;border:2px solid rgba(255,255,255,.7);}
+  .note[data-dept="cv"] .dot{background:var(--cv);}
+  .note[data-dept="admin"] .dot{background:var(--admin);}
+  .note[data-dept="csr"] .dot{background:var(--csr);}
+  .note[data-dept="cross"] .dot{background:var(--cross);}
+  .grip{display:flex;gap:2px;opacity:.4;}
+  .grip i{width:3px;height:3px;border-radius:50%;background:var(--ink);display:block;}
+  .note-x{border:none;background:transparent;color:var(--ink-soft);font-size:15px;line-height:1;padding:2px 5px;border-radius:6px;}
+  .note-x:hover{background:rgba(200,60,40,.16);color:#b23a26;}
+  .note-text{
+    font-size:14px;line-height:1.45;color:var(--ink);
+    outline:none;white-space:pre-wrap;word-break:break-word;
+    border-radius:5px;padding:1px 2px;min-height:20px;
+  }
+  .note-text:focus{background:rgba(255,255,255,.85);box-shadow:0 0 0 2px rgba(47,116,192,.25);}
+  .note.lifting{box-shadow:0 14px 30px rgba(50,40,20,.28);transform:rotate(0deg) scale(1.03);}
+  .placeholder{
+    border:2px dashed rgba(90,78,58,.4);border-radius:8px;
+    background:rgba(255,255,255,.25);min-height:54px;
+  }
+  .add-note{
+    border:1px dashed rgba(90,78,58,.35);background:transparent;color:var(--ink-soft);
+    border-radius:8px;padding:9px;font-size:13px;font-weight:500;margin-top:1px;
+    transition:background .15s ease,color .15s ease;
+  }
+  .add-note:hover{background:rgba(255,255,255,.5);color:var(--ink);}
+  .add-col{
+    flex:0 0 44px;align-self:flex-start;margin-top:34px;
+    border:1px dashed rgba(90,78,58,.4);background:transparent;color:var(--ink-soft);
+    border-radius:12px;padding:18px 8px;font-size:20px;font-weight:500;line-height:1;
+  }
+  .add-col:hover{background:rgba(255,255,255,.45);color:var(--ink);}
+  @media (max-width:640px){
+    header{padding:20px 16px 8px;}
+    .board{padding:8px 16px 60px;}
+    h1{font-size:25px;}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>TK Graphics — Orbis opportunity board</h1>
+  <p class="sub">Drag the notes between columns to re-prioritise. Click a note to edit its text, click the coloured dot to change which department it came from, and rename columns or add your own. Use <strong>Download board</strong> to save a self-contained copy you can email or hand to a third party.</p>
+  <div class="toolbar">
+    <button class="btn primary" onclick="downloadBoard()">Download board</button>
+    <button class="btn" onclick="copyAsText()">Copy as text</button>
+    <button class="btn" onclick="addColumn()">+ Add column</button>
+    <button class="btn" onclick="resetBoard()">Reset</button>
+    <span id="copied" style="font-size:12.5px;color:var(--admin);opacity:0;transition:opacity .2s;">Copied to clipboard</span>
+  </div>
+  <div class="legend">
+    <span><span class="swatch" style="background:var(--cv)"></span>Customers &amp; vendors</span>
+    <span><span class="swatch" style="background:var(--admin)"></span>Administration</span>
+    <span><span class="swatch" style="background:var(--csr)"></span>CSR / production</span>
+    <span><span class="swatch" style="background:var(--cross)"></span>Cross-cutting</span>
+  </div>
+</header>
+
+<div class="board" id="board"></div>
+
+<script id="seed-data" type="application/json">
+{
+  "columns": [
+    { "title": "Quick wins", "notes": [
+      { "text": "Split billing vs. production text on the job docket", "dept": "csr" },
+      { "text": "Salesperson sales-order intake checklist", "dept": "csr" },
+      { "text": "Global past-due / account-status banner", "dept": "cv" },
+      { "text": "PST-exempt field + tax-code default", "dept": "admin" },
+      { "text": "COD payment-reminder email automation", "dept": "admin" },
+      { "text": "\"Completed but not invoiced\" report", "dept": "admin" },
+      { "text": "Marketing: export all contacts, not just primary", "dept": "cv" },
+      { "text": "Invoice numbering scheme (R / CM prefixes)", "dept": "admin" },
+      { "text": "Net-term auto-revert to COD after 6 months idle", "dept": "cv" }
+    ]},
+    { "title": "Big bets", "notes": [
+      { "text": "Configurable hard-stop / gating engine (COD + new-client + stop-supply)", "dept": "cross" },
+      { "text": "Orbis \u2194 QuickBooks two-way sync", "dept": "admin" },
+      { "text": "Non-verbal production handoff", "dept": "csr" },
+      { "text": "Raw-file import: Lamar / Patterson / John Doe", "dept": "csr" },
+      { "text": "John Doe shipping-cost & margin tracking", "dept": "admin" },
+      { "text": "Granular role / permission engine", "dept": "cv" },
+      { "text": "Product \u2192 parts data model", "dept": "csr" },
+      { "text": "Line-item commission engine", "dept": "admin" },
+      { "text": "Reporting suite (margin, category, inactive, project P/L)", "dept": "admin" },
+      { "text": "CSR-filterable views + project ship-out checklist", "dept": "csr" },
+      { "text": "Pre-flight + file-compare + crop tooling", "dept": "csr" },
+      { "text": "Partial + consolidated invoicing", "dept": "admin" },
+      { "text": "Website lead capture, dedup & welcome email", "dept": "cv" }
+    ]},
+    { "title": "Easy fill-ins", "notes": [
+      { "text": "Assign account manager to customer", "dept": "cv" },
+      { "text": "Multi-currency (CAD/USD) tagging", "dept": "admin" },
+      { "text": "Deposits / pre-bill invoice + holding GL", "dept": "admin" },
+      { "text": "Overpayment \u2192 credit + quarterly clear-out", "dept": "admin" },
+      { "text": "PST self-assessment auto-calc", "dept": "admin" },
+      { "text": "Vendor profile: multi-contact/address + assets", "dept": "cv" },
+      { "text": "Merge tasks + notes into one channel", "dept": "cv" },
+      { "text": "Rush / super-rush flag in the system", "dept": "csr" },
+      { "text": "DPI presets + template auto-attach", "dept": "csr" },
+      { "text": "Standardized instruction dropdowns", "dept": "csr" }
+    ]},
+    { "title": "Defer / Phase 2+", "notes": [
+      { "text": "Amazon/Lululemon portal API (blocked on them)", "dept": "admin" },
+      { "text": "Monday.com client portal / events flow", "dept": "csr" },
+      { "text": "Machine scheduling (needs production data)", "dept": "csr" },
+      { "text": "Late-payment interest (needs policy decision)", "dept": "admin" },
+      { "text": "Nesting + QR tools (already in progress)", "dept": "csr" }
+    ]}
+  ]
+}
+</script>
+
+<script>
+const KEY = "tk-orbis-board-v1";
+const DEPTS = ["cv","admin","csr","cross"];
+const DEPT_LABEL = { cv:"Customers & Vendors", admin:"Administration", csr:"CSR / Production", cross:"Cross-cutting" };
+const board = document.getElementById("board");
+
+function loadState(){
+  try { const s = localStorage.getItem(KEY); if(s) return JSON.parse(s); } catch(e){}
+  try { return JSON.parse(document.getElementById("seed-data").textContent); } catch(e){ return {columns:[]}; }
+}
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(readState())); } catch(e){}
+  updateCounts();
+}
+function readState(){
+  const cols = [...board.querySelectorAll(".column")].map(col=>({
+    title: col.querySelector(".col-title").innerText.trim(),
+    notes: [...col.querySelectorAll(".note")].map(n=>({
+      text: n.querySelector(".note-text").innerText.replace(/\u00a0/g," ").trimEnd(),
+      dept: n.getAttribute("data-dept")
+    }))
+  }));
+  return { columns: cols };
+}
+
+function el(tag, cls, html){ const e=document.createElement(tag); if(cls) e.className=cls; if(html!=null) e.innerHTML=html; return e; }
+
+function makeNote(data){
+  const note = el("div","note"); note.setAttribute("data-dept", data.dept||"cv");
+  const head = el("div","note-head");
+  const handle = el("div","handle");
+  const dot = el("span","dot"); dot.title = DEPT_LABEL[data.dept||"cv"];
+  dot.addEventListener("click", e=>{ e.stopPropagation(); cycleDept(note,dot); });
+  const grip = el("div","grip","<i></i><i></i><i></i>");
+  handle.appendChild(dot); handle.appendChild(grip);
+  attachDrag(handle, note);
+  const x = el("button","note-x","\u00d7"); x.title="Delete note";
+  x.addEventListener("click", e=>{ e.stopPropagation(); if(confirm("Delete this note?")){ note.remove(); save(); } });
+  head.appendChild(handle); head.appendChild(x);
+  const text = el("div","note-text"); text.contentEditable="true"; text.innerText = data.text||"";
+  text.addEventListener("input", debounce(save,250));
+  note.appendChild(head); note.appendChild(text);
+  return note;
+}
+
+function cycleDept(note,dot){
+  const cur = note.getAttribute("data-dept");
+  const next = DEPTS[(DEPTS.indexOf(cur)+1)%DEPTS.length];
+  note.setAttribute("data-dept", next); dot.title = DEPT_LABEL[next]; save();
+}
+
+function makeColumn(data){
+  const col = el("div","column");
+  const head = el("div","col-head");
+  const title = el("div","col-title"); title.contentEditable="true"; title.innerText = data.title||"Untitled";
+  title.addEventListener("input", debounce(save,250));
+  const count = el("span","count","0");
+  const x = el("button","col-x","\u00d7"); x.title="Delete column";
+  x.addEventListener("click", ()=>{ if(confirm("Delete this whole column and its notes?")){ col.remove(); save(); } });
+  head.appendChild(title); head.appendChild(count); head.appendChild(x);
+  const body = el("div","col-body");
+  (data.notes||[]).forEach(n=> body.appendChild(makeNote(n)));
+  const add = el("button","add-note","+ Add note");
+  add.addEventListener("click", ()=>{
+    const n = makeNote({text:"",dept:"cv"});
+    body.insertBefore(n, add);
+    n.querySelector(".note-text").focus();
+    save();
+  });
+  body.appendChild(add);
+  col.appendChild(head); col.appendChild(body);
+  return col;
+}
+
+function render(state){
+  board.innerHTML = "";
+  (state.columns||[]).forEach(c=> board.appendChild(makeColumn(c)));
+  const addCol = el("button","add-col","+");
+  addCol.id="add-col-btn"; addCol.title="Add column";
+  addCol.addEventListener("click", addColumn);
+  board.appendChild(addCol);
+  updateCounts();
+}
+function addColumn(){
+  const addBtn = document.getElementById("add-col-btn");
+  const col = makeColumn({title:"New column", notes:[]});
+  board.insertBefore(col, addBtn);
+  col.querySelector(".col-title").focus();
+  save();
+}
+function updateCounts(){
+  board.querySelectorAll(".column").forEach(col=>{
+    col.querySelector(".count").textContent = col.querySelectorAll(".note").length;
+  });
+}
+
+/* ---- pointer drag ---- */
+let drag = null, placeholder = null;
+function attachDrag(handle, note){
+  handle.addEventListener("pointerdown", e=>{
+    if(e.button!==undefined && e.button!==0) return;
+    const rect = note.getBoundingClientRect();
+    drag = { note, id:e.pointerId, startX:e.clientX, startY:e.clientY,
+             offX:e.clientX-rect.left, offY:e.clientY-rect.top, w:rect.width, lifted:false };
+    handle.setPointerCapture(e.pointerId);
+    handle.addEventListener("pointermove", onMove);
+    handle.addEventListener("pointerup", onUp);
+    handle.addEventListener("pointercancel", onUp);
+  });
+}
+function onMove(e){
+  if(!drag) return;
+  if(!drag.lifted){
+    if(Math.hypot(e.clientX-drag.startX, e.clientY-drag.startY) < 5) return;
+    lift();
+  }
+  drag.note.style.left = (e.clientX-drag.offX)+"px";
+  drag.note.style.top  = (e.clientY-drag.offY)+"px";
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const body = under && under.closest(".col-body");
+  if(body) positionPlaceholder(body, e.clientY);
+}
+function lift(){
+  drag.lifted = true;
+  document.body.classList.add("dragging");
+  placeholder = el("div","placeholder");
+  placeholder.style.height = drag.note.getBoundingClientRect().height+"px";
+  drag.note.parentNode.insertBefore(placeholder, drag.note);
+  const n = drag.note;
+  n.classList.add("lifting");
+  n.style.position="fixed"; n.style.width=drag.w+"px";
+  n.style.pointerEvents="none"; n.style.zIndex="9999"; n.style.margin="0";
+}
+function positionPlaceholder(body, y){
+  const notes = [...body.querySelectorAll(".note")].filter(n=>n!==drag.note);
+  let ref = null;
+  for(const n of notes){ const r=n.getBoundingClientRect(); if(y < r.top + r.height/2){ ref=n; break; } }
+  const addBtn = body.querySelector(".add-note");
+  if(ref) body.insertBefore(placeholder, ref);
+  else body.insertBefore(placeholder, addBtn);
+}
+function onUp(e){
+  if(!drag) return;
+  const handle = e.currentTarget;
+  handle.removeEventListener("pointermove", onMove);
+  handle.removeEventListener("pointerup", onUp);
+  handle.removeEventListener("pointercancel", onUp);
+  if(drag.lifted){
+    const n = drag.note;
+    if(placeholder && placeholder.parentNode) placeholder.parentNode.insertBefore(n, placeholder);
+    n.classList.remove("lifting");
+    n.style.position=""; n.style.left=""; n.style.top=""; n.style.width="";
+    n.style.pointerEvents=""; n.style.zIndex=""; n.style.margin="";
+    if(placeholder) placeholder.remove();
+    document.body.classList.remove("dragging");
+    save();
+  }
+  drag=null; placeholder=null;
+}
+
+/* ---- export / utilities ---- */
+function copyAsText(){
+  const s = readState();
+  let out = "TK GRAPHICS — ORBIS OPPORTUNITY BOARD\n\n";
+  s.columns.forEach(c=>{
+    out += c.title.toUpperCase() + "\n";
+    c.notes.forEach(n=>{ out += "  \u2022 " + n.text + "  (" + DEPT_LABEL[n.dept] + ")\n"; });
+    out += "\n";
+  });
+  const done = ()=>{ const c=document.getElementById("copied"); c.style.opacity="1"; setTimeout(()=>c.style.opacity="0",1600); };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(out).then(done).catch(()=>fallbackCopy(out,done));
+  } else fallbackCopy(out,done);
+}
+function fallbackCopy(text,done){
+  const ta=document.createElement("textarea"); ta.value=text; ta.style.position="fixed"; ta.style.opacity="0";
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand("copy"); done(); }catch(e){ alert("Copy not supported here — select the text manually."); }
+  ta.remove();
+}
+function downloadBoard(){
+  document.getElementById("seed-data").textContent = JSON.stringify(readState(), null, 2);
+  const html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+  const blob = new Blob([html], {type:"text/html"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="TK-Orbis-Board.html"; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500);
+}
+function resetBoard(){
+  if(!confirm("Reset the board back to the original layout? Your changes will be lost.")) return;
+  try{ localStorage.removeItem(KEY); }catch(e){}
+  render(JSON.parse(document.getElementById("seed-data").textContent));
+  save();
+}
+function debounce(fn,ms){ let t; return function(){ clearTimeout(t); t=setTimeout(fn,ms); }; }
+
+render(loadState());
+</script>
+</body>
+</html>
